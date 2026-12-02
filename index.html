@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#17352d">
+  <title>QRmenu — цифрове меню</title>
+  <meta name="description" content="Безкоштовний конструктор цифрових QR-меню для кафе та ресторанів.">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root{--ink:#17352d;--green:#18724e;--pale:#e5f4eb;--bg:#f4f7f4;--muted:#687970;--line:#e0e8e1;--white:#fff;--red:#a92c24}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:11px;padding:11px 15px;background:var(--green);color:#fff;font-weight:650}
+    button.secondary{background:#edf3ef;color:var(--ink);border:1px solid var(--line)}button.danger{background:#fff0ef;color:var(--red);border:1px solid #f5d0cc}
+    button:disabled{opacity:.5;cursor:not-allowed}input,textarea,select{width:100%;padding:11px 12px;border:1px solid #d6e0d9;border-radius:10px;background:#fff;color:var(--ink);outline-color:#72b994}
+    textarea{min-height:70px;resize:vertical}label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}.muted{color:var(--muted)}.small{font-size:12px}
+    header{background:var(--ink);color:#fff;padding:14px max(17px,calc((100% - 1000px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}.logo{width:36px;height:36px;border-radius:11px;background:#dff4e9;color:#174a37;display:grid;place-items:center;font-size:22px}
+    main{max-width:1000px;margin:24px auto;padding:0 15px}.hero{background:var(--ink);color:white;border-radius:20px;padding:25px;margin-bottom:18px}.hero h1{font-size:clamp(26px,5vw,40px);line-height:1.13;margin:0 0 9px}.hero p{color:#c9d9d1;margin:0}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:18px;box-shadow:0 4px 18px #1b39200a}.card h2{font-size:19px;margin:0 0 12px}.row{display:flex;gap:9px;align-items:center}.row>*{flex:1}.row .fit{flex:0 0 auto}.hidden{display:none!important}
+    .notice{padding:11px 13px;border-radius:11px;background:#eaf5ee;color:#205b3d;margin:12px 0}.error{background:#fff0ef;color:#9d251c}.item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}.item strong{display:block}.price{font-weight:800;color:var(--green);white-space:nowrap}
+    .menu-head{text-align:center;padding:20px 10px}.menu-head h1{margin:0;font-size:29px}.category-title{font-size:16px;margin:18px 0 7px}.qrbox{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.qrbox #qrcode{background:white;padding:10px;border:1px solid var(--line);border-radius:12px;min-height:120px;min-width:120px}
+    footer{text-align:center;color:var(--muted);font-size:12px;padding:28px 10px}
+    @media(max-width:680px){.grid{grid-template-columns:1fr}main{margin:15px auto}.hero{padding:20px}.card{padding:15px}header{padding:12px 15px}}
+  </style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">⌗</div> QRmenu</div><div class="small" id="headerStatus">Безкоштовне цифрове меню</div></header>
+<main>
+  <section class="hero"><h1>Меню вашого закладу — за одним QR-кодом</h1><p>Створюйте та оновлюйте цифрове меню. Гостям не потрібні застосунок чи реєстрація.</p></section>
+  <div id="message" class="hidden"></div>
+
+  <section id="authView" class="grid">
+    <div class="card">
+      <h2>Вхід для власника</h2>
+      <label for="email">Електронна пошта</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password" placeholder="Мінімум 8 символів">
+      <div class="row" style="margin-top:14px"><button id="loginBtn">Увійти</button><button class="secondary" id="signupBtn">Реєстрація</button></div>
+      <p class="muted small">Якщо підтвердження пошти увімкнене, після реєстрації перевірте вхідні листи.</p>
+    </div>
+    <div class="card"><h2>Як це працює</h2><p>1. Створіть акаунт власника.</p><p>2. Додайте заклад, категорії та страви.</p><p>3. Опублікуйте меню та завантажте QR-код.</p><p class="muted small">Гості переглядають опубліковане меню без входу.</p></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="row" style="margin-bottom:14px"><div><strong id="userLabel"></strong><div class="muted small">Кабінет власника</div></div><button class="secondary fit" id="logoutBtn">Вийти</button></div>
+    <div class="grid">
+      <div class="card">
+        <h2>Мій заклад</h2>
+        <label for="restaurantName">Назва закладу</label><input id="restaurantName" placeholder="Наприклад, Кав'ярня Центральна">
+        <label for="restaurantSlug">Коротка адреса меню (латиницею)</label><input id="restaurantSlug" placeholder="central-cafe">
+        <label for="restaurantDescription">Опис для гостей</label><textarea id="restaurantDescription" placeholder="Ласкаво просимо!"></textarea>
+        <label for="restaurantCurrency">Валюта</label><select id="restaurantCurrency"><option value="UAH">₴ Гривня</option><option value="EUR">€ Євро</option><option value="USD">$ Долар</option></select>
+        <div class="row" style="margin-top:13px"><button id="saveRestaurant">Зберегти</button><button class="secondary" id="publishBtn">Опублікувати</button></div>
+        <p class="muted small">Адреса меню формується автоматично з адреси сайту та короткої назви.</p>
+      </div>
+      <div class="card">
+        <h2>Додати страву</h2>
+        <label for="itemName">Назва</label><input id="itemName" placeholder="Капучино">
+        <label for="itemCategory">Категорія</label><input id="itemCategory" placeholder="Напої">
+        <label for="itemPrice">Ціна</label><input id="itemPrice" type="number" min="0" step="0.01" placeholder="85">
+        <label for="itemDescription">Опис</label><textarea id="itemDescription" placeholder="Короткий опис страви"></textarea>
+        <button id="addItem" style="margin-top:13px;width:100%">Додати страву</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:15px"><div class="row"><h2 style="margin:0">Страви меню</h2><button class="secondary fit" id="refreshItems">Оновити</button></div><div id="itemsList" class="muted">Спочатку створіть заклад.</div></div>
+    <div class="card" style="margin-top:15px"><h2>QR-код меню</h2><div class="qrbox"><div id="qrcode"></div><div><p id="publicUrl" class="muted small">Збережіть заклад, щоб отримати посилання.</p><button class="secondary" id="downloadQr">Завантажити QR PNG</button></div></div></div>
+  </section>
+
+  <section id="publicView" class="hidden card">
+    <div class="menu-head"><div class="small muted">ЦИФРОВЕ МЕНЮ</div><h1 id="publicName"></h1><p id="publicDescription" class="muted"></p></div>
+    <div id="publicItems"></div><p class="muted small" style="text-align:center;margin-top:25px">Меню створено в QRmenu</p>
+  </section>
+</main>
+<footer>QRmenu · Безкоштовний конструктор цифрових меню</footer>
+
+<script>
+(() => {
+  const SUPABASE_URL = "https://nezuriafpwtynrdeukmg.supabase.co";
+  // Publishable key призначений для використання у браузері. Ніколи не вставляйте service_role key.
+  const SUPABASE_KEY = "sb_publishable_1L8aVnGWud69uzIxEgutNQ_61QZljAF";
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let user = null, restaurant = null, items = [];
+  const $ = id => document.getElementById(id);
+  const toggle = (id, visible) => $(id).classList.toggle("hidden", !visible);
+  function say(text, error=false){$("message").textContent=text;$("message").className="notice"+(error?" error":"");}
+  function fail(err){console.error(err);say(err.message||"Сталася помилка. Спробуйте ще раз.",true);}
+  function slugify(value){return value.toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);}
+  function symbol(){return restaurant?.currency==="EUR"?"€":restaurant?.currency==="USD"?"$":"₴";}
+  function authScreen(){toggle("authView",true);toggle("dashboard",false);toggle("publicView",false);$("headerStatus").textContent="Безкоштовне цифрове меню";}
+  function dashboardScreen(){toggle("authView",false);toggle("dashboard",true);toggle("publicView",false);$("headerStatus").textContent="Кабінет власника";}
+  async function loadRestaurant(){
+    const {data,error}=await db.from("restaurants").select("*").eq("owner_id",user.id).limit(1).maybeSingle();
+    if(error)throw error;
+    restaurant=data;
+    if(!restaurant){items=[];$("itemsList").textContent="Створіть заклад, щоб додавати страви.";return;}
+    $("restaurantName").value=restaurant.name||"";
+    $("restaurantSlug").value=restaurant.slug||"";
+    $("restaurantDescription").value=restaurant.description||"";
+    $("restaurantCurrency").value=restaurant.currency||"UAH";
+    await loadItems();makeQr();
+  }
+  async function loadItems(){
+    if(!restaurant)return;
+    const {data,error}=await db.from("menu_items").select("id,name,description,price,is_available,sort_order,category_id,categories(name)").eq("restaurant_id",restaurant.id).order("sort_order").order("created_at");
+    if(error)throw error;
+    items=data||[];renderItems();
+  }
+  function renderItems(){
+    const list=$("itemsList");list.innerHTML="";
+    if(!items.length){list.textContent="Поки немає страв.";return;}
+    items.forEach(item=>{
+      const wrap=document.createElement("div");wrap.className="item";
+      const info=document.createElement("div"),name=document.createElement("strong"),desc=document.createElement("div");
+      name.textContent=item.name;desc.className="muted small";desc.textContent=(item.categories?.name||"Без категорії")+(item.description?" · "+item.description:"");
+      info.append(name,desc);
+      const actions=document.createElement("div");actions.className="row";actions.style.flex="0 0 auto";
+      const price=document.createElement("span");price.className="price";price.textContent=Number(item.price).toFixed(2)+" "+symbol();
+      const del=document.createElement("button");del.className="danger";del.textContent="Видалити";del.onclick=()=>removeItem(item.id);
+      actions.append(price,del);wrap.append(info,actions);list.append(wrap);
+    });
+  }
+  function makeQr(){
+    if(!restaurant)return;
+    const url=location.origin+location.pathname+"?menu="+encodeURIComponent(restaurant.slug);
+    $("publicUrl").textContent=url;$("qrcode").innerHTML="";
+    if(window.QRCode)new QRCode($("qrcode"),{text:url,width:120,height:120});
+  }
+  async function saveRestaurant(){
+    const name=$("restaurantName").value.trim(),slug=slugify($("restaurantSlug").value||$("restaurantName").value);
+    if(!name||!slug)throw new Error("Вкажіть назву закладу.");
+    const payload={name,slug,description:$("restaurantDescription").value.trim(),currency:$("restaurantCurrency").value};
+    const result=restaurant
+      ? await db.from("restaurants").update(payload).eq("id",restaurant.id).select().single()
+      : await db.from("restaurants").insert({...payload,owner_id:user.id}).select().single();
+    if(result.error)throw result.error;
+    restaurant=result.data;$("restaurantSlug").value=slug;makeQr();say("Заклад збережено.");
+  }
+  async function addItem(){
+    if(!restaurant)await saveRestaurant();
+    const name=$("itemName").value.trim(),category=$("itemCategory").value.trim(),raw=$("itemPrice").value,price=Number(raw);
+    if(!name||!category||raw===""||!Number.isFinite(price)||price<0)throw new Error("Заповніть назву, категорію та коректну ціну.");
+    let {data:categories,error}=await db.from("categories").select("id").eq("restaurant_id",restaurant.id).eq("name",category).limit(1);
+    if(error)throw error;
+    let categoryId=categories?.[0]?.id;
+    if(!categoryId){const created=await db.from("categories").insert({restaurant_id:restaurant.id,name:category}).select("id").single();if(created.error)throw created.error;categoryId=created.data.id;}
+    const result=await db.from("menu_items").insert({restaurant_id:restaurant.id,category_id:categoryId,name,description:$("itemDescription").value.trim(),price});
+    if(result.error)throw result.error;
+    $("itemName").value="";$("itemCategory").value="";$("itemPrice").value="";$("itemDescription").value="";
+    await loadItems();say("Страву додано.");
+  }
+  async function removeItem(id){if(!confirm("Видалити цю страву?"))return;const {error}=await db.from("menu_items").delete().eq("id",id);if(error)throw error;await loadItems();say("Страву видалено.");}
+  async function publish(){
+    if(!restaurant)await saveRestaurant();
+    const {data,error}=await db.from("restaurants").update({is_published:true}).eq("id",restaurant.id).select().single();
+    if(error)throw error;restaurant=data;makeQr();say("Меню опубліковано! Тепер посилання та QR-код доступні гостям.");
+  }
+  async function showPublicMenu(slug){
+    toggle("authView",false);toggle("dashboard",false);toggle("publicView",true);$("headerStatus").textContent="Меню закладу";
+    const {data:place,error}=await db.from("restaurants").select("id,name,description,currency,is_published").eq("slug",slug).eq("is_published",true).maybeSingle();
+    if(error)throw error;if(!place)throw new Error("Меню не знайдено або ще не опубліковане.");
+    $("publicName").textContent=place.name;$("publicDescription").textContent=place.description||"";
+    const {data:rows,error:itemsError}=await db.from("menu_items").select("id,name,description,price,category_id,categories(name)").eq("restaurant_id",place.id).eq("is_available",true).order("sort_order");
+    if(itemsError)throw itemsError;
+    const host=$("publicItems");host.innerHTML="";
+    const groups=new Map();
+    (rows||[]).forEach(item=>{const category=item.categories?.name||"Інше";if(!groups.has(category))groups.set(category,[]);groups.get(category).push(item);});
+    if(!groups.size){host.textContent="Меню поки порожнє.";return;}
+    for(const [category,group] of groups){
+      const heading=document.createElement("h2");heading.className="category-title";heading.textContent=category;host.append(heading);
+      group.forEach(item=>{const line=document.createElement("div");line.className="item";const info=document.createElement("div"),name=document.createElement("strong"),desc=document.createElement("div");name.textContent=item.name;desc.className="muted small";desc.textContent=item.description||"";info.append(name,desc);const price=document.createElement("span");price.className="price";price.textContent=Number(item.price).toFixed(2)+" "+(place.currency==="EUR"?"€":place.currency==="USD"?"$":"₴");line.append(info,price);host.append(line);});
+    }
+  }
+  async function run(action){try{clearTimeout(window.qrMsgTimer);await action();}catch(e){fail(e);}}
+  $("signupBtn").onclick=()=>run(async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<8)throw new Error("Вкажіть пошту та пароль не коротший за 8 символів.");const {error}=await db.auth.signUp({email,password});if(error)throw error;say("Реєстрацію розпочато. Якщо підтвердження пошти увімкнене, перевірте лист і перейдіть за посиланням.");});
+  $("loginBtn").onclick=()=>run(async()=>{const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;user=data.user;$("userLabel").textContent=user.email;dashboardScreen();await loadRestaurant();});
+  $("logoutBtn").onclick=()=>run(async()=>{const {error}=await db.auth.signOut();if(error)throw error;user=null;restaurant=null;authScreen();});
+  $("saveRestaurant").onclick=()=>run(saveRestaurant);
+  $("addItem").onclick=()=>run(addItem);
+  $("publishBtn").onclick=()=>run(publish);
+  $("refreshItems").onclick=()=>run(loadItems);
+  $("downloadQr").onclick=()=>{const canvas=$("qrcode").querySelector("canvas"),img=$("qrcode").querySelector("img");const url=canvas?canvas.toDataURL("image/png"):img?.src;if(!url){say("Спочатку збережіть заклад, щоб створити QR-код.",true);return;}const a=document.createElement("a");a.href=url;a.download="qrmenu.png";a.click();};
+  $("restaurantName").addEventListener("input",()=>{if(!$("restaurantSlug").dataset.edited)$("restaurantSlug").value=slugify($("restaurantName").value);});
+  $("restaurantSlug").addEventListener("input",()=>{$("restaurantSlug").dataset.edited="1";});
+  (async()=>{
+    const slug=new URLSearchParams(location.search).get("menu");
+    if(slug){await run(()=>showPublicMenu(slug));return;}
+    const {data}=await db.auth.getSession();user=data.session?.user||null;
+    if(user){$("userLabel").textContent=user.email;dashboardScreen();await run(loadRestaurant);}else authScreen();
+    db.auth.onAuthStateChange((_event,session)=>{if(!session){user=null;restaurant=null;authScreen();}});
+  })();
+})();
+</script>
+</body>
+</html>
